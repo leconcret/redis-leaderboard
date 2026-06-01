@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <title>Leaderboard Redis Gaming</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1a1a2e;
+            color: #fff;
+            text-align: center;
+            padding: 20px;
+        }
+
+        h1,
+        h2 {
+            color: #ffcc00;
+        }
+
+        input {
+            padding: 10px;
+            margin: 5px;
+            border-radius: 5px;
+            border: none;
+            width: 150px;
+        }
+
+        button {
+            padding: 10px 20px;
+            border-radius: 5px;
+            border: none;
+            background: #ffcc00;
+            color: #1a1a2e;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            background: #ffaa00;
+        }
+
+        #classement {
+            margin-top: 20px;
+            display: inline-block;
+            text-align: left;
+            min-width: 300px;
+        }
+
+        .joueur {
+            position: relative;
+            padding: 5px 10px;
+            border-radius: 5px;
+            margin: 5px 0;
+            background: #2e2e44;
+            overflow: hidden;
+        }
+
+        .progress {
+            position: absolute;
+            left: 0;
+            top: 0;
+            height: 100%;
+            background: linear-gradient(90deg, #ffcc00, #ffaa00);
+            width: 0;
+            z-index: 0;
+            border-radius: 5px;
+            transition: width 1s ease-in-out;
+        }
+
+        .content {
+            position: relative;
+            z-index: 1;
+            font-size: 18px;
+            color: #006400; /* vert foncé pour texte sur barre jaune */
+            font-weight: bold;
+        }
+
+        .medaille {
+            font-size: 20px;
+            margin-right: 10px;
+        }
+
+        .or {
+            color: #ffd700;
+        }
+
+        .argent {
+            color: #c0c0c0;
+        }
+
+        .bronze {
+            color: #cd7f32;
+        }
+
+        /* Animation pour les nouveaux scores */
+        .nouveau {
+            animation: pulse 1s ease-in-out;
+        }
+
+        @keyframes pulse {
+            0% {
+                transform: scale(1);
+                background: #3a3a5a;
+            }
+
+            50% {
+                transform: scale(1.05);
+                background: #ffcc00;
+                color: #006400; /* vert foncé lors de l'animation */
+            }
+
+            100% {
+                transform: scale(1);
+                background: #2e2e44;
+                color: #006400;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Leaderboard Redis Temps Réel</h1>
+
+    <h2>Envoyer un score</h2>
+
+    <input id="joueur" placeholder="Nom du joueur"><br>
+    <input id="score" placeholder="Score"><br><br>
+    <button onclick="envoyer()">Envoyer</button>
+    <button onclick="resetLeaderboard()">Reset Leaderboard</button>
+
+    <h2>Classement</h2>
+
+    <div id="classement"></div>
+
+    <script>
+        const socket = io();
+
+        function envoyer() {
+            const joueur = document.getElementById("joueur").value;
+            const score = document.getElementById("score").value;
+
+            if (!joueur || !score) return alert("Remplissez tous les champs");
+
+            socket.emit("score", { joueur, score });
+
+            document.getElementById("joueur").value = "";
+            document.getElementById("score").value = "";
+        }
+
+        function resetLeaderboard() {
+            socket.emit("reset");
+        }
+
+        socket.on("leaderboard", function (data) {
+            const classementDiv = document.getElementById("classement");
+            classementDiv.innerHTML = "";
+
+            const maxScore = data.length > 0 ? data[0].score : 1;
+
+            data.forEach((j, i) => {
+
+                let medal = "";
+                if (i === 0) medal = '<span class="medaille or">🥇</span>';
+                else if (i === 1) medal = '<span class="medaille argent">🥈</span>';
+                else if (i === 2) medal = '<span class="medaille bronze">🥉</span>';
+
+                const joueurDiv = document.createElement("div");
+                joueurDiv.classList.add("joueur", "nouveau");
+
+                const progressDiv = document.createElement("div");
+                progressDiv.classList.add("progress");
+                const widthPercent = (j.score / maxScore) * 100;
+                progressDiv.style.width = widthPercent + "%";
+
+                const contentDiv = document.createElement("div");
+                contentDiv.classList.add("content");
+                contentDiv.innerHTML = `${medal}${i + 1} - ${j.joueur} : ${j.score}`;
+
+                joueurDiv.appendChild(progressDiv);
+                joueurDiv.appendChild(contentDiv);
+
+                classementDiv.appendChild(joueurDiv);
+
+                // Retirer l'animation après 1s
+                setTimeout(() => joueurDiv.classList.remove("nouveau"), 1000);
+            });
+        });
+    </script>
+
+</body>
+
+</html>
